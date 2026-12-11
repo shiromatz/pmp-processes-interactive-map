@@ -83,3 +83,18 @@ Based on PMBOK® Guide edition structures and public PMI information.
 PMI、PMP、PMBOKはProject Management Institute, Inc.の登録商標です。
 内容には誤りや漏れが含まれる可能性があります。利用は自己責任で行ってください。正確性、完全性、最新性、特定目的への適合性を保証するものではありません。
 PMBOK® Guideの版別構造およびPMI公開情報に基づいています。
+
+## CI/CD for documentation and local development
+
+Builds and publication are skipped only when every changed path is prose in
+`docs/` or `notes/` (`.md` or `.txt`), root `AGENTS.md`, `PLANS.md`, or
+`README.md`, selected `.vscode` settings (`settings.json`, `extensions.json`,
+`launch.json`, `tasks.json`), or files in `.devcontainer/`, `local-dev/`, or
+`scripts/local-dev/`. The local-dev directories are reserved for manual local
+development tooling; runtime code, builds, and CI must not import them.
+
+Runtime code, public assets, data, dependency manifests/locks, interpreter
+version files, general scripts, CI configuration, and deployment configuration
+retain normal validation. Mixed changes, unavailable comparison history,
+manual Actions runs, and release tags retain normal builds. The path-policy tests run with
+`node --test scripts/ci-impact.node-test.mjs`.

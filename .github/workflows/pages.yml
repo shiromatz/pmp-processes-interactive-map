@@ -15,30 +15,65 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      skip_build: ${{ steps.impact.outputs.skip_build }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test scripts/ci-impact.node-test.mjs
+      - id: impact
+        run: node scripts/ci-impact.mjs --github
+        env:
+          CI_EVENT_NAME: ${{ github.event_name }}
+          CI_REF: ${{ github.ref }}
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
   build:
+    needs: plan
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
 
     steps:
+      - name: Require a successful change plan
+        run: |
+          test "${{ needs.plan.result }}" = success
+          if [ "${{ needs.plan.outputs.skip_build }}" = true ]; then
+            echo "Only documentation or explicitly local development files changed; build/deploy skipped."
+          fi
       - name: Checkout
+        if: needs.plan.outputs.skip_build != 'true'
         uses: actions/checkout@v6
 
       - name: Setup Node
+        if: needs.plan.outputs.skip_build != 'true'
         uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
 
       - name: Install
+        if: needs.plan.outputs.skip_build != 'true'
         run: npm ci
 
       - name: Validate data
+        if: needs.plan.outputs.skip_build != 'true'
         run: npm run validate:data
 
       - name: Build
+        if: needs.plan.outputs.skip_build != 'true'
         run: npm run build
 
       - name: Publish dist to gh-pages
-        if: github.event_name != 'pull_request'
+        if: ${{ needs.plan.outputs.skip_build != 'true' && (github.event_name != 'pull_request') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
